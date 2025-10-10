@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import HTMLFlipBook from 'react-pageflip';
 import { pdfjs, Document, Page as PdfPage } from 'react-pdf';
 import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
@@ -18,63 +18,36 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [numPages, setNumPages] = useState(null);
-  const dropzoneRef = useRef(null);
   const flipBookRef = useRef();
 
-  // Handle drag and drop events
-  const handleDragOver = (e) => {
-    e.preventDefault();
-    if (dropzoneRef.current) {
-      dropzoneRef.current.classList.add('active');
-    }
-  };
+  useEffect(() => {
+    // Fetch the list of PDF files from the backend
+    const fetchPdfFiles = async () => {
+      try {
+        // This is a mock API call. Replace with your actual backend endpoint.
+        const response = await fetch('/api/pdfs');
+        const files = await response.json();
+        
+        const pdfs = files.map(file => ({
+            id: file,
+            name: file,
+            url: `/pdfs/${file}`
+        }));
 
-  const handleDragLeave = (e) => {
-    e.preventDefault();
-    if (dropzoneRef.current) {
-      dropzoneRef.current.classList.remove('active');
-    }
-  };
+        setPdfFiles(pdfs);
+        
+        // Automatically load the first PDF
+        if (pdfs.length > 0) {
+          loadPdf(pdfs[0]);
+        }
+      } catch (err) {
+        setError('Failed to fetch PDF files from the server.');
+        console.error(err);
+      }
+    };
 
-  const handleDrop = (e) => {
-    e.preventDefault();
-    if (dropzoneRef.current) {
-      dropzoneRef.current.classList.remove('active');
-    }
-    
-    const files = Array.from(e.dataTransfer.files);
-    handleFiles(files);
-  };
-
-  // Handle file input
-  const handleFileInput = (e) => {
-    const files = Array.from(e.target.files);
-    handleFiles(files);
-  };
-
-  // Process uploaded files
-  const handleFiles = (files) => {
-    const pdfFiles = files.filter(file => file.type === 'application/pdf');
-    
-    if (pdfFiles.length === 0) {
-      setError('Please upload PDF files only.');
-      return;
-    }
-    
-    const newPdfFiles = pdfFiles.map(file => ({
-      id: Date.now() + Math.random(),
-      name: file.name,
-      url: URL.createObjectURL(file),
-      file: file
-    }));
-    
-    setPdfFiles(prev => [...prev, ...newPdfFiles]);
-    
-    // Automatically load the first PDF if none is loaded
-    if (!currentPdf && newPdfFiles.length > 0) {
-      loadPdf(newPdfFiles[0]);
-    }
-  };
+    fetchPdfFiles();
+  }, []);
 
   // Load PDF and generate summary
   const loadPdf = async (pdf) => {
@@ -86,9 +59,7 @@ function App() {
     
     try {
       // Simulate AI summary generation
-      const simulatedSummary = `This is a simulated AI-generated summary for the PDF document "${pdf.name}". 
-      The document contains multiple chapters covering various topics with a detailed introduction and conclusion. 
-      The react-pageflip library provides an engaging reading experience with realistic page turning effects.`;
+      const simulatedSummary = `This is a simulated AI-generated summary for the PDF document "${pdf.name}".`;
       
       setSummary(simulatedSummary);
     } catch (err) {
@@ -132,26 +103,6 @@ function App() {
       <div className="header">
         <h1>Neat Stylish PDF Viewer</h1>
         <p>Flip through pages with realistic book flipping effect</p>
-      </div>
-      
-      {/* Drag and drop area */}
-      <div 
-        ref={dropzoneRef}
-        className="dropzone"
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => document.getElementById('file-input').click()}
-      >
-        <p>Drag & drop PDF files here or click to browse</p>
-        <input 
-          id="file-input"
-          type="file" 
-          multiple 
-          accept=".pdf" 
-          onChange={handleFileInput}
-          style={{ display: 'none' }}
-        />
       </div>
       
       {error && <div className="error">{error}</div>}
@@ -209,7 +160,7 @@ function App() {
           ) : summary ? (
             <div className="summary-content">{summary}</div>
           ) : (
-            <p>Upload a PDF and select it to generate an AI summary.</p>
+            <p>Select a PDF to generate an AI summary.</p>
           )}
         </div>
       </div>
@@ -217,7 +168,7 @@ function App() {
       {/* File List */}
       {pdfFiles.length > 0 && (
         <div className="file-list">
-          <h2>Uploaded PDFs</h2>
+          <h2>Available PDFs</h2>
           {pdfFiles.map(pdf => (
             <div 
               key={pdf.id}
