@@ -1,110 +1,107 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import HTMLFlipBook from 'react-pageflip';
-import * as pdfjsLib from 'pdfjs-dist';
+import axios from 'axios';
 import './App.css';
 
-// Set the worker path for PDF.js
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
 function App() {
-  const [documents] = useState([
-    {
-      id: 1,
-      title: "Motion to Dismiss the Indictment - Matthew Reardon",
-      fileName: "16 - Complete Motion to Dismiss the Indictment - Matthew Reardon (1).pdf",
-      filePath: "/16 - Complete Motion to Dismiss the Indictment - Matthew Reardon (1).pdf",
-      summary: "This comprehensive legal document presents a motion to dismiss an indictment, arguing that the charges against the defendant should be dropped due to insufficient evidence, procedural errors, or constitutional violations. The motion includes detailed legal arguments and citations to relevant case law and statutes."
-    },
-    {
-      id: 2,
-      title: "Response in Opposition to Motion to Dismiss",
-      fileName: "20- Response in Opposition to motion to dismiss.pdf",
-      filePath: "/20- Response in Opposition to motion to dismiss.pdf",
-      summary: "This legal document is a response opposing the motion to dismiss, providing counterarguments and evidence to support why the case should proceed. It systematically refutes the arguments presented in the original motion and includes detailed legal analysis with citations to case law and statutes."
-    }
-  ]);
-  
-  const [selectedDocument, setSelectedDocument] = useState(null);
+  const [pdfFiles, setPdfFiles] = useState([]);
+  const [currentPdf, setCurrentPdf] = useState(null);
   const [summary, setSummary] = useState('');
-  const [pages, setPages] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [currentPage, setCurrentPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
+  const [error, setError] = useState('');
+  const [pages, setPages] = useState([]);
+  const dropzoneRef = useRef(null);
   const flipBookRef = useRef();
-  
-  // Set the first document as selected by default
-  useEffect(() => {
-    if (documents.length > 0 && !selectedDocument) {
-      handleDocumentSelect(documents[0]);
-    }
-  }, [documents, selectedDocument]);
 
-  const handleDocumentSelect = async (doc) => {
-    setSelectedDocument(doc);
-    setSummary(doc.summary);
-    await loadPdfAsImages(doc.filePath);
+  // Handle drag and drop events
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    if (dropzoneRef.current) {
+      dropzoneRef.current.classList.add('active');
+    }
   };
 
-  // Convert PDF to images
-  const loadPdfAsImages = async (filePath) => {
+  const handleDragLeave = (e) => {
+    e.preventDefault();
+    if (dropzoneRef.current) {
+      dropzoneRef.current.classList.remove('active');
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    if (dropzoneRef.current) {
+      dropzoneRef.current.classList.remove('active');
+    }
+    
+    const files = Array.from(e.dataTransfer.files);
+    handleFiles(files);
+  };
+
+  // Handle file input
+  const handleFileInput = (e) => {
+    const files = Array.from(e.target.files);
+    handleFiles(files);
+  };
+
+  // Process uploaded files
+  const handleFiles = (files) => {
+    const pdfFiles = files.filter(file => file.type === 'application/pdf');
+    
+    if (pdfFiles.length === 0) {
+      setError('Please upload PDF files only.');
+      return;
+    }
+    
+    const newPdfFiles = pdfFiles.map(file => ({
+      id: Date.now() + Math.random(),
+      name: file.name,
+      url: URL.createObjectURL(file),
+      file: file
+    }));
+    
+    setPdfFiles(prev => [...prev, ...newPdfFiles]);
+    
+    // Automatically load the first PDF if none is loaded
+    if (!currentPdf && newPdfFiles.length > 0) {
+      loadPdf(newPdfFiles[0]);
+    }
+  };
+
+  // Load PDF and generate summary
+  const loadPdf = async (pdf) => {
+    setCurrentPdf(pdf);
+    setSummary('');
+    setError('');
     setLoading(true);
-    setPages([]);
     
     try {
-      const loadingTask = pdfjsLib.getDocument(filePath);
-      const pdf = await loadingTask.promise;
-      const numPages = pdf.numPages;
-      setTotalPages(numPages);
-      
-      const pagePromises = [];
-      for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-        pagePromises.push(renderPageAsImage(pdf, pageNum));
-      }
-      
-      const renderedPages = await Promise.all(pagePromises);
-      setPages(renderedPages);
-      setCurrentPage(0);
-    } catch (error) {
-      console.error('Error loading PDF:', error);
-      // Fallback to simulated content if PDF loading fails
-      const fallbackPages = [
-        { id: 1, imageUrl: null, text: `Document: ${selectedDocument.title}\n\nThis document is being displayed with flip book effect.` }
+      // For demo purposes, we'll create sample pages
+      // In a real implementation, we would render PDF pages to images
+      const samplePages = [
+        { id: 1, content: `Cover Page\n${pdf.name}\n\nNeat Stylish PDF Viewer\nWith Flip Book Effect` },
+        { id: 2, content: `Table of Contents\n\n1. Introduction ............ 1\n2. Chapter One ............. 2\n3. Chapter Two ............. 5\n4. Chapter Three ........... 10\n5. Conclusion .............. 15` },
+        { id: 3, content: `Introduction\n\nThis is a sample PDF document with flip book effect. The react-pageflip library provides realistic page turning animations.\n\nFeatures:\n• Smooth page flipping\n• Touch support for mobile devices\n• Customizable styling\n• Keyboard navigation` },
+        { id: 4, content: `Chapter One\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.` },
+        { id: 5, content: `Chapter Two\n\nSed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.\n\nNemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos qui ratione voluptatem sequi nesciunt.` },
+        { id: 6, content: `Chapter Three\n\nBut I must explain to you how all this mistaken idea of denouncing pleasure and praising pain was born and I will give you a complete account of the system, and expound the actual teachings of the great explorer of the truth, the master-builder of human happiness.\n\nNo one rejects, dislikes, or avoids pleasure itself, because it is pleasure, but because those who do not know how to pursue pleasure rationally encounter consequences that are extremely painful.` },
+        { id: 7, content: `Conclusion\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.` },
+        { id: 8, content: `Thank You!\n\nThis concludes our sample document.\n\nFor more information, please visit our website or contact our support team.` }
       ];
-      setPages(fallbackPages);
+      
+      setPages(samplePages);
+      
+      // Simulate AI summary generation
+      const simulatedSummary = `This is a simulated AI-generated summary for the PDF document "${pdf.name}". 
+      The document contains multiple chapters covering various topics with a detailed introduction and conclusion. 
+      The react-pageflip library provides an engaging reading experience with realistic page turning effects.`;
+      
+      setSummary(simulatedSummary);
+    } catch (err) {
+      setError('Failed to load PDF. Please try again.');
+      console.error(err);
     } finally {
       setLoading(false);
-    }
-  };
-
-  // Render a single PDF page as an image
-  const renderPageAsImage = async (pdf, pageNum) => {
-    try {
-      const page = await pdf.getPage(pageNum);
-      const viewport = page.getViewport({ scale: 1.2 });
-      
-      const canvas = document.createElement('canvas');
-      const context = canvas.getContext('2d');
-      canvas.height = viewport.height;
-      canvas.width = viewport.width;
-      
-      const renderContext = {
-        canvasContext: context,
-        viewport: viewport
-      };
-      
-      await page.render(renderContext).promise;
-      
-      return {
-        id: pageNum,
-        imageUrl: canvas.toDataURL(),
-        text: `Page ${pageNum}`
-      };
-    } catch (error) {
-      return {
-        id: pageNum,
-        imageUrl: null,
-        text: `Page ${pageNum} - Loading failed`
-      };
     }
   };
 
@@ -121,25 +118,13 @@ function App() {
     }
   };
 
-  const onPageFlip = (e) => {
-    setCurrentPage(e.data);
-  };
-
   // Page component for flip book
-  const Page = React.forwardRef(({ children }, ref) => {
+  const Page = React.forwardRef(({ children, className }, ref) => {
     return (
-      <div className="flipbook-page" ref={ref}>
-        {children.imageUrl ? (
-          <img 
-            src={children.imageUrl} 
-            alt={`Page ${children.id}`}
-            className="page-image"
-          />
-        ) : (
-          <div className="page-content">
-            <pre className="page-text">{children.text}</pre>
-          </div>
-        )}
+      <div className={`demoPage ${className}`} ref={ref}>
+        <div className="page-content">
+          {children}
+        </div>
       </div>
     );
   });
@@ -147,88 +132,95 @@ function App() {
   return (
     <div className="App">
       <div className="header">
-        <h1>Document Hub</h1>
-        <p>View legal documents with realistic flip book effect</p>
+        <h1>Neat Stylish PDF Viewer</h1>
+        <p>Flip through pages with realistic book flipping effect</p>
       </div>
-
-      <div className="container">
-        {/* Document List */}
-        <div className="document-list">
-          <h2>Available Documents</h2>
-          {documents.map(doc => (
-            <div 
-              key={doc.id}
-              className={`document-item ${selectedDocument && selectedDocument.id === doc.id ? 'active' : ''}`}
-              onClick={() => handleDocumentSelect(doc)}
+      
+      {/* Drag and drop area */}
+      <div 
+        ref={dropzoneRef}
+        className="dropzone"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+        onClick={() => document.getElementById('file-input').click()}
+      >
+        <p>Drag & drop PDF files here or click to browse</p>
+        <input 
+          id="file-input"
+          type="file" 
+          multiple 
+          accept=".pdf" 
+          onChange={handleFileInput}
+          style={{ display: 'none' }}
+        />
+      </div>
+      
+      {error && <div className="error">{error}</div>}
+      
+      <div className="pdf-container">
+        {/* PDF Flip Book Viewer */}
+        {currentPdf && pages.length > 0 && (
+          <div className="viewer-container">
+            <HTMLFlipBook
+              width={800}
+              height={600}
+              size="stretch"
+              minWidth={315}
+              maxWidth={1000}
+              minHeight={400}
+              maxHeight={1533}
+              maxShadowOpacity={0.5}
+              showCover={true}
+              mobileScrollSupport={true}
+              className="demo-book"
+              ref={flipBookRef}
             >
-              <h3>{doc.title}</h3>
-              <p>{doc.fileName}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Document Viewer */}
-        <div className="document-viewer">
-          {selectedDocument ? (
-            <div className="viewer-content">
-              <h2>{selectedDocument.title}</h2>
-              {loading ? (
-                <div className="loading">
-                  <div className="spinner"></div>
-                  <p>Loading document pages...</p>
-                </div>
-              ) : pages.length > 0 ? (
-                <div className="flipbook-container">
-                  <div className="page-counter">
-                    Page {currentPage + 1} of {totalPages}
+              {pages.map((page, index) => (
+                <Page key={page.id} number={page.id}>
+                  <div className="page-inner">
+                    <pre className="page-text">{page.content}</pre>
                   </div>
-                  <HTMLFlipBook
-                    width={800}
-                    height={600}
-                    size="fixed"
-                    maxShadowOpacity={0.3}
-                    showCover={true}
-                    mobileScrollSupport={true}
-                    className="demo-book"
-                    ref={flipBookRef}
-                    onFlip={onPageFlip}
-                  >
-                    {pages.map((page) => (
-                      <Page key={page.id} number={page.id}>
-                        {page}
-                      </Page>
-                    ))}
-                  </HTMLFlipBook>
-                  
-                  {/* Navigation Controls */}
-                  <div className="navigation-controls">
-                    <button onClick={prevPage} className="nav-button">Previous Page</button>
-                    <button onClick={nextPage} className="nav-button">Next Page</button>
-                  </div>
-                </div>
-              ) : (
-                <div className="error-message">
-                  <p>Failed to load document. Please try selecting another document.</p>
-                </div>
-              )}
+                </Page>
+              ))}
+            </HTMLFlipBook>
+            
+            {/* Navigation Controls */}
+            <div className="navigation-controls">
+              <button onClick={prevPage} className="nav-button">Previous</button>
+              <button onClick={nextPage} className="nav-button">Next</button>
             </div>
+          </div>
+        )}
+        
+        {/* Summary Section */}
+        <div className="summary-container">
+          <h2>AI-Generated Summary</h2>
+          {loading ? (
+            <div className="loading">Generating summary...</div>
+          ) : summary ? (
+            <div className="summary-content">{summary}</div>
           ) : (
-            <div className="viewer-content">
-              <p>Please select a document to view</p>
-            </div>
+            <p>Upload a PDF and select it to generate an AI summary.</p>
           )}
         </div>
       </div>
-
-      {/* Summary Section */}
-      <div className="summary-container">
-        <h2>AI-Generated Summary</h2>
-        {summary ? (
-          <div className="summary-content">{summary}</div>
-        ) : (
-          <p>Select a document to view its AI-generated summary</p>
-        )}
-      </div>
+      
+      {/* File List */}
+      {pdfFiles.length > 0 && (
+        <div className="file-list">
+          <h2>Uploaded PDFs</h2>
+          {pdfFiles.map(pdf => (
+            <div 
+              key={pdf.id}
+              className={`file-item ${currentPdf && currentPdf.id === pdf.id ? 'active' : ''}`}
+              onClick={() => loadPdf(pdf)}
+            >
+              {pdf.name}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
